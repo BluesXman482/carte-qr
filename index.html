@@ -204,11 +204,30 @@
 
     .print-button:hover { background: #123f2e; }
     .print-button:active { transform: translateY(1px); }
-    .print-button:focus-visible, .visibility-toggle:focus-visible {
+    .print-button:focus-visible, .download-button:focus-visible, .visibility-toggle:focus-visible {
       outline: 3px solid #94c2a8;
       outline-offset: 3px;
     }
     .print-button svg { width: 17px; height: 17px; }
+
+    .download-button {
+      display: flex;
+      width: 100%;
+      height: 46px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 10px;
+      border: 1px solid #cbd8d0;
+      border-radius: 9px;
+      background: #fff;
+      color: #194f3b;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .download-button:hover { background: #f2f7f4; }
+    .download-button:disabled { cursor: wait; opacity: 0.7; }
 
     .preview-area {
       display: flex;
@@ -589,6 +608,9 @@
             </svg>
             Imprimer la carte
           </button>
+          <button class="download-button" type="button" id="download-card">
+            Télécharger la carte en JPEG
+          </button>
           <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
         </form>
       </div>
@@ -641,6 +663,7 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script>
     (() => {
       const accessCodeHash = "96e4493d2b2f4833eb237cacc331d064e5584310b36f59328998c3d607c2cdfe";
@@ -688,6 +711,7 @@
       const passwordTarget = document.getElementById("password-qr");
       const status = document.getElementById("status-message");
       const printButton = document.getElementById("print-card");
+      const downloadButton = document.getElementById("download-card");
       const togglePassword = document.getElementById("toggle-password");
       const qrOptions = {
         width: 256,
@@ -735,15 +759,71 @@
         togglePassword.setAttribute("aria-label", showing ? "Afficher le mot de passe" : "Masquer le mot de passe");
       });
 
-      printButton.addEventListener("click", () => {
+      function validateCardInputs() {
         if (!usernameInput.value || !passwordInput.value) {
-          status.textContent = "Renseignez l’utilisateur et le mot de passe avant d’imprimer.";
+          status.textContent = "Renseignez l’utilisateur et le mot de passe avant de générer ou imprimer la carte.";
           (!usernameInput.value ? usernameInput : passwordInput).focus();
-          return;
+          return false;
         }
         status.textContent = "";
+        return true;
+      }
+
+      printButton.addEventListener("click", () => {
+        if (!validateCardInputs()) return;
         window.print();
       });
+
+      downloadButton.addEventListener("click", async () => {
+        if (!validateCardInputs()) return;
+
+        downloadButton.disabled = true;
+        downloadButton.textContent = "Préparation du JPEG…";
+
+        try {
+          const canvas = await html2canvas(document.querySelector(".card"), {
+            backgroundColor: "#000000",
+            scale: 3
+          });
+          const jpeg = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.96));
+          if (!jpeg) throw new Error("Le navigateur n’a pas pu créer l’image.");
+
+          const file = new File([jpeg], "carte-acces.jpeg", { type: "image/jpeg" });
+          if (typeof navigator.share === "function"
+            && typeof navigator.canShare === "function"
+            && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file], title: "Carte d’accès" });
+            } catch (error) {
+              if (error.name === "AbortError") return;
+              downloadJpeg(jpeg, file.name);
+            }
+          } else {
+            downloadJpeg(jpeg, file.name);
+          }
+          status.textContent = "JPEG prêt. Enregistrez l’image dans Photos depuis le menu de partage ou le téléchargement.";
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            status.textContent = error instanceof Error
+              ? `Impossible de créer le JPEG : ${error.message}`
+              : "Impossible de créer le JPEG. Réessayez.";
+          }
+        } finally {
+          downloadButton.disabled = false;
+          downloadButton.textContent = "Télécharger la carte en JPEG";
+        }
+      });
+
+      function downloadJpeg(jpeg, fileName) {
+        const url = URL.createObjectURL(jpeg);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
 
       window.addEventListener("beforeprint", () => {
         updateCodes();
