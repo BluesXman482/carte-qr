@@ -254,7 +254,7 @@
     .download-button:hover { background: #f2f7f4; }
     .download-button:disabled { cursor: wait; opacity: 0.7; }
 
-    .fold-print-sheet { display: none; }
+    .duplex-print-sheet { display: none; }
 
     .preview-area {
       display: flex;
@@ -515,79 +515,61 @@
       .card-footer { padding-top: 1.5mm; font-size: 1.8mm; }
       .card-logo { width: 8mm; height: 8mm; }
 
-      body.fold-print-mode * { visibility: hidden !important; }
-
-      body.fold-print-mode .preview-area,
-      body.fold-print-mode .preview-area * {
-        display: none !important;
+      html.duplex-print-mode,
+      html.duplex-print-mode body {
+        height: auto;
+        min-height: 0;
+        overflow: visible;
       }
 
-      body.fold-print-mode #fold-print-sheet,
-      body.fold-print-mode #fold-print-sheet * {
+      html.duplex-print-mode body * { visibility: hidden !important; }
+
+      html.duplex-print-mode #app-shell { display: none !important; }
+
+      html.duplex-print-mode #duplex-print-sheet,
+      html.duplex-print-mode #duplex-print-sheet * {
         visibility: visible !important;
       }
 
-      body.fold-print-mode #fold-print-sheet {
-        position: absolute;
-        inset: 0;
+      html.duplex-print-mode #duplex-print-sheet {
+        position: static;
         display: block !important;
         width: 210mm;
-        height: 297mm;
-        overflow: hidden;
+        margin: 0;
         background: #fff;
       }
 
-      .fold-print-face {
+      .duplex-print-page {
+        position: relative;
+        width: 210mm;
+        height: 297mm;
+        overflow: hidden;
+        break-after: page;
+        page-break-after: always;
+      }
+
+      .duplex-print-page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+
+      .duplex-print-face {
         position: absolute;
+        top: 121.51mm;
+        left: 62.2mm;
         width: 85.6mm;
         height: 53.98mm;
         overflow: hidden;
         border: 0 !important;
-        border-radius: 0 !important;
+        border-radius: 2.5mm !important;
         box-shadow: none !important;
       }
 
-      .fold-print-upper { top: 94.52mm; left: 62.2mm; }
-      .fold-print-lower {
-        top: 148.5mm;
-        left: 62.2mm;
-        transform: rotate(180deg);
-      }
-
-      body.fold-print-mode #fold-print-sheet .logo-only-card {
+      html.duplex-print-mode #duplex-print-sheet .logo-only-card {
         display: block !important;
         padding: 0 !important;
       }
 
-      .fold-guide {
-        position: absolute;
-        top: 148.5mm;
-        right: 8mm;
-        left: 8mm;
-        height: 0;
-        border-top: 0.2mm dashed #8a958e;
-      }
-
-      .fold-guide::before,
-      .fold-guide::after {
-        position: absolute;
-        top: -3mm;
-        height: 6mm;
-        border-left: 0.2mm dashed #8a958e;
-        content: "";
-      }
-
-      .fold-guide::after { right: 0; }
-
-      .fold-print-instructions {
-        position: absolute;
-        left: 62.2mm;
-        width: 85.6mm;
-        bottom: 18mm;
-        color: #536159;
-        font-size: 3mm;
-        text-align: center;
-      }
     }
 
     .access-gate {
@@ -722,9 +704,9 @@
 
           <div class="print-option">
             <input id="print-logo-face" type="checkbox">
-            <label for="print-logo-face">Imprimer aussi le recto noir avec logo sur la même feuille pliable.</label>
+            <label for="print-logo-face">Imprimer aussi le recto noir avec logo au verso.</label>
           </div>
-          <p class="preview-help">Sur la feuille, pliez la moitié inférieure derrière la supérieure pour placer le logo au dos.</p>
+          <p class="preview-help">Choisissez A4, taille réelle et recto-verso avec retournement sur le bord long.</p>
           <button class="print-button" type="button" id="print-card">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -794,9 +776,9 @@
     </section>
   </main>
 
-  <div class="fold-print-sheet" id="fold-print-sheet" aria-hidden="true">
-    <div class="fold-guide"></div>
-    <div class="fold-print-instructions">Plier la moitié inférieure derrière la supérieure.</div>
+  <div class="duplex-print-sheet" id="duplex-print-sheet" aria-hidden="true">
+    <div class="duplex-print-page" id="duplex-front-page"></div>
+    <div class="duplex-print-page" id="duplex-back-page"></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -909,18 +891,19 @@
 
       printButton.addEventListener("click", () => {
         if (!validateCardInputs()) return;
-        document.body.classList.remove("fold-print-mode");
+        document.documentElement.classList.remove("duplex-print-mode");
         if (printLogoFace.checked) {
-          const sheet = document.getElementById("fold-print-sheet");
-          sheet.querySelectorAll(".fold-print-face").forEach(face => face.remove());
+          const frontPage = document.getElementById("duplex-front-page");
+          const backPage = document.getElementById("duplex-back-page");
 
           const accessFace = document.querySelector(".card:not(.logo-only-card)").cloneNode(true);
-          accessFace.classList.add("fold-print-face", "fold-print-upper");
+          accessFace.classList.add("duplex-print-face");
           const logoFace = document.getElementById("logo-card").cloneNode(true);
-          logoFace.classList.add("fold-print-face", "fold-print-lower");
-          sheet.append(accessFace, logoFace);
+          logoFace.classList.add("duplex-print-face");
+          frontPage.replaceChildren(accessFace);
+          backPage.replaceChildren(logoFace);
 
-          document.body.classList.add("fold-print-mode");
+          document.documentElement.classList.add("duplex-print-mode");
         }
         window.print();
       });
@@ -984,7 +967,7 @@
       });
 
       window.addEventListener("afterprint", () => {
-        document.body.classList.remove("fold-print-mode");
+        document.documentElement.classList.remove("duplex-print-mode");
       });
     })();
   </script>
