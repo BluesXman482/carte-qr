@@ -367,12 +367,23 @@
 
     .custom-front-logo {
       position: absolute;
+      top: 50%;
+      left: 50%;
+      display: block;
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      transform: translate(-50%, -50%);
+    }
+
+    .custom-front-card.custom-front-active .custom-front-logo {
+      top: auto;
       right: 12px;
       bottom: 10px;
-      display: block;
+      left: auto;
       width: 34px;
       height: 34px;
-      object-fit: contain;
+      transform: none;
     }
 
     .custom-front-options[hidden] { display: none !important; }
@@ -617,6 +628,10 @@
       .card-footer { padding-top: 1.5mm; font-size: 1.8mm; }
       .card-logo { width: 8mm; height: 8mm; }
       .custom-front-logo {
+        width: 16mm;
+        height: 16mm;
+      }
+      .custom-front-card.custom-front-active .custom-front-logo {
         right: 4mm;
         bottom: 3mm;
         width: 8mm;
@@ -907,7 +922,7 @@
           </div>
           <img class="custom-front-logo" src="fnac-com-logo-png-transparent.png" alt="Logo fnac.com">
         </article>
-        <p class="preview-help">Fond noir, image intégrée et petit logo fnac.com.</p>
+        <p class="preview-help">Sans image : logo centré et agrandi. Avec une image : petit logo fnac.com en bas à droite.</p>
       </div>
     </section>
   </main>
@@ -1087,6 +1102,7 @@
       customFrontFrame.addEventListener("pointercancel", endImageDrag);
 
       customFrontToggle.addEventListener("change", () => {
+        document.getElementById("logo-card").classList.toggle("custom-front-active", customFrontToggle.checked);
         customFrontOptions.hidden = !customFrontToggle.checked;
         if (!customFrontToggle.checked) {
           if (customFrontObjectUrl) URL.revokeObjectURL(customFrontObjectUrl);
