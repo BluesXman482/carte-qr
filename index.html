@@ -321,17 +321,35 @@
       padding: 0;
     }
 
-    .custom-front-artwork {
+    .custom-front-artwork-frame {
       position: absolute;
       top: 8%;
       left: 8%;
-      display: block;
       width: 72%;
       height: 72%;
-      object-fit: contain;
+      overflow: hidden;
+      background: #000;
+      cursor: grab;
+      touch-action: none;
     }
 
-    .custom-front-artwork[hidden] { display: none !important; }
+    .custom-front-artwork-frame:active { cursor: grabbing; }
+    .custom-front-artwork-frame[hidden],
+    .custom-front-framing[hidden] { display: none !important; }
+
+    .custom-front-artwork {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: translate(calc(-50% + var(--pan-x, 0%)), calc(-50% + var(--pan-y, 0%))) scale(var(--zoom, 1));
+      transform-origin: center;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
 
     .custom-front-logo {
       position: absolute;
@@ -363,6 +381,21 @@
       font: inherit;
       font-size: 12px;
     }
+
+    .custom-front-framing {
+      display: grid;
+      gap: 7px;
+    }
+
+    .custom-front-framing label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .custom-front-framing input[type="range"] { width: 100%; }
+    .custom-front-framing output { color: #536159; font-weight: 500; }
+    .custom-front-framing .download-button { margin-top: 0; }
 
     .card-header {
       display: flex;
@@ -763,6 +796,15 @@
           <div class="custom-front-options" id="custom-front-options" hidden>
             <label for="custom-front-file">Choisir une image pour la carte</label>
             <input id="custom-front-file" type="file" accept="image/png,image/jpeg,image/webp">
+            <div class="custom-front-framing" id="custom-front-framing" hidden>
+              <label for="custom-front-zoom">
+                Zoom
+                <output id="custom-front-zoom-value" for="custom-front-zoom">100 %</output>
+              </label>
+              <input id="custom-front-zoom" type="range" min="100" max="300" step="5" value="100">
+              <p class="preview-help">Faites glisser l’image dans la carte pour la cadrer.</p>
+              <button class="download-button" type="button" id="reset-image-framing">Recentrer l’image</button>
+            </div>
             <button class="download-button" type="button" id="download-custom-front" disabled>
               Télécharger le recto personnalisé en JPEG
             </button>
@@ -828,7 +870,9 @@
           <span class="size-chip">85,60 × 53,98 mm</span>
         </div>
         <article class="card logo-only-card custom-front-card" id="logo-card" aria-label="Aperçu du recto personnalisable">
-          <img class="custom-front-artwork" id="custom-front-preview-image" alt="" hidden>
+          <div class="custom-front-artwork-frame" id="custom-front-image-frame" hidden>
+            <img class="custom-front-artwork" id="custom-front-preview-image" alt="" draggable="false">
+          </div>
           <img class="custom-front-logo" src="fnac-com-logo-png-transparent.png" alt="Logo fnac.com">
         </article>
         <p class="preview-help">Fond noir, image intégrée et petit logo fnac.com.</p>
@@ -894,11 +938,20 @@
       const customFrontToggle = document.getElementById("custom-front-toggle");
       const customFrontOptions = document.getElementById("custom-front-options");
       const customFrontFile = document.getElementById("custom-front-file");
+      const customFrontFrame = document.getElementById("custom-front-image-frame");
       const customFrontImage = document.getElementById("custom-front-preview-image");
+      const customFrontFraming = document.getElementById("custom-front-framing");
+      const customFrontZoom = document.getElementById("custom-front-zoom");
+      const customFrontZoomValue = document.getElementById("custom-front-zoom-value");
+      const resetImageFraming = document.getElementById("reset-image-framing");
       const downloadCustomFrontButton = document.getElementById("download-custom-front");
       const downloadButton = document.getElementById("download-card");
       const togglePassword = document.getElementById("toggle-password");
       let customFrontObjectUrl = null;
+      let imageZoom = 1;
+      let imagePanX = 0;
+      let imagePanY = 0;
+      let imageDragStart = null;
       const qrOptions = {
         width: 256,
         height: 256,
@@ -938,6 +991,63 @@
       usernameInput.addEventListener("input", updateCodes);
       passwordInput.addEventListener("input", updateCodes);
 
+      function updateImageFraming() {
+        const maxPan = (imageZoom - 1) * 50;
+        imagePanX = Math.max(-maxPan, Math.min(maxPan, imagePanX));
+        imagePanY = Math.max(-maxPan, Math.min(maxPan, imagePanY));
+        customFrontImage.style.setProperty("--zoom", String(imageZoom));
+        customFrontImage.style.setProperty("--pan-x", `${imagePanX}%`);
+        customFrontImage.style.setProperty("--pan-y", `${imagePanY}%`);
+        customFrontZoom.value = String(Math.round(imageZoom * 100));
+        customFrontZoomValue.textContent = `${customFrontZoom.value} %`;
+      }
+
+      function resetImagePosition() {
+        imageZoom = 1;
+        imagePanX = 0;
+        imagePanY = 0;
+        updateImageFraming();
+      }
+
+      customFrontZoom.addEventListener("input", () => {
+        imageZoom = Number(customFrontZoom.value) / 100;
+        updateImageFraming();
+      });
+
+      resetImageFraming.addEventListener("click", resetImagePosition);
+
+      customFrontFrame.addEventListener("pointerdown", (event) => {
+        if (customFrontFrame.hidden || !customFrontImage.naturalWidth || event.button !== 0) return;
+        event.preventDefault();
+        imageDragStart = {
+          pointerId: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          panX: imagePanX,
+          panY: imagePanY
+        };
+        customFrontFrame.setPointerCapture(event.pointerId);
+        customFrontFrame.dataset.dragging = "true";
+      });
+
+      customFrontFrame.addEventListener("pointermove", (event) => {
+        if (!imageDragStart || event.pointerId !== imageDragStart.pointerId) return;
+        const bounds = customFrontFrame.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+        imagePanX = imageDragStart.panX + (event.clientX - imageDragStart.x) / bounds.width * 100;
+        imagePanY = imageDragStart.panY + (event.clientY - imageDragStart.y) / bounds.height * 100;
+        updateImageFraming();
+      });
+
+      function endImageDrag(event) {
+        if (!imageDragStart || event.pointerId !== imageDragStart.pointerId) return;
+        imageDragStart = null;
+        delete customFrontFrame.dataset.dragging;
+      }
+
+      customFrontFrame.addEventListener("pointerup", endImageDrag);
+      customFrontFrame.addEventListener("pointercancel", endImageDrag);
+
       customFrontToggle.addEventListener("change", () => {
         customFrontOptions.hidden = !customFrontToggle.checked;
         if (!customFrontToggle.checked) {
@@ -945,8 +1055,10 @@
           customFrontObjectUrl = null;
           customFrontFile.value = "";
           customFrontImage.removeAttribute("src");
-          customFrontImage.hidden = true;
+          customFrontFrame.hidden = true;
+          customFrontFraming.hidden = true;
           downloadCustomFrontButton.disabled = true;
+          resetImagePosition();
         }
       });
 
@@ -955,8 +1067,10 @@
         if (customFrontObjectUrl) URL.revokeObjectURL(customFrontObjectUrl);
         customFrontObjectUrl = null;
         customFrontImage.removeAttribute("src");
-        customFrontImage.hidden = true;
+        customFrontFrame.hidden = true;
+        customFrontFraming.hidden = true;
         downloadCustomFrontButton.disabled = true;
+        resetImagePosition();
         const file = customFrontFile.files && customFrontFile.files[0];
         if (!file) return;
 
@@ -968,11 +1082,13 @@
 
         customFrontObjectUrl = URL.createObjectURL(file);
         customFrontImage.onload = () => {
-          customFrontImage.hidden = false;
+          customFrontFrame.hidden = false;
+          customFrontFraming.hidden = false;
           downloadCustomFrontButton.disabled = false;
         };
         customFrontImage.onerror = () => {
-          customFrontImage.hidden = true;
+          customFrontFrame.hidden = true;
+          customFrontFraming.hidden = true;
           downloadCustomFrontButton.disabled = true;
           status.textContent = "Cette image n’a pas pu être ouverte. Essayez un autre fichier.";
         };
