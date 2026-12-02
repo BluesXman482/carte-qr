@@ -210,6 +210,30 @@
     }
     .print-button svg { width: 17px; height: 17px; }
 
+    .fold-print-button {
+      display: flex;
+      width: 100%;
+      min-height: 46px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 10px;
+      padding: 8px 12px;
+      border: 1px solid #cbd8d0;
+      border-radius: 9px;
+      background: #fff;
+      color: #194f3b;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .fold-print-button:hover { background: #f2f7f4; }
+    .fold-print-button:focus-visible {
+      outline: 3px solid #94c2a8;
+      outline-offset: 3px;
+    }
+
     .download-button {
       display: flex;
       width: 100%;
@@ -228,6 +252,8 @@
 
     .download-button:hover { background: #f2f7f4; }
     .download-button:disabled { cursor: wait; opacity: 0.7; }
+
+    .fold-print-sheet { display: none; }
 
     .preview-area {
       display: flex;
@@ -485,6 +511,78 @@
       .qr-frame { width: 27mm; border-radius: 1mm; }
       .card-footer { padding-top: 1.5mm; font-size: 1.8mm; }
       .card-logo { width: 8mm; height: 8mm; }
+
+      body.fold-print-mode * { visibility: hidden !important; }
+
+      body.fold-print-mode .preview-area,
+      body.fold-print-mode .preview-area * {
+        display: none !important;
+      }
+
+      body.fold-print-mode #fold-print-sheet,
+      body.fold-print-mode #fold-print-sheet * {
+        visibility: visible !important;
+      }
+
+      body.fold-print-mode #fold-print-sheet {
+        position: absolute;
+        inset: 0;
+        display: block !important;
+        width: 210mm;
+        height: 297mm;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      .fold-print-face {
+        position: absolute;
+        top: 121.51mm;
+        width: 85.6mm;
+        height: 53.98mm;
+        overflow: hidden;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+
+      .fold-print-left { left: 19.4mm; }
+      .fold-print-right { left: 105mm; }
+
+      body.fold-print-mode #fold-print-sheet .logo-only-card {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 0 !important;
+      }
+
+      .fold-guide {
+        position: absolute;
+        top: 8mm;
+        bottom: 8mm;
+        left: 105mm;
+        width: 0;
+        border-left: 0.2mm dashed #8a958e;
+      }
+
+      .fold-guide::before,
+      .fold-guide::after {
+        position: absolute;
+        left: -3mm;
+        width: 6mm;
+        border-top: 0.2mm dashed #8a958e;
+        content: "";
+      }
+
+      .fold-guide::after { bottom: 0; }
+
+      .fold-print-instructions {
+        position: absolute;
+        left: 19.4mm;
+        width: 85.6mm;
+        bottom: 18mm;
+        color: #536159;
+        font-size: 3mm;
+        text-align: center;
+      }
     }
 
     .access-gate {
@@ -624,6 +722,10 @@
             </svg>
             Imprimer la carte
           </button>
+          <button class="fold-print-button" type="button" id="print-folded-card">
+            Imprimer les deux faces à plier
+          </button>
+          <p class="preview-help">Sur la feuille, pliez la moitié droite derrière la gauche pour placer le logo au dos.</p>
           <button class="download-button" type="button" id="download-card">
             Télécharger la carte en JPEG
           </button>
@@ -689,6 +791,11 @@
     </section>
   </main>
 
+  <div class="fold-print-sheet" id="fold-print-sheet" aria-hidden="true">
+    <div class="fold-guide"></div>
+    <div class="fold-print-instructions">Plier au centre vers l’arrière pour superposer les deux faces.</div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script>
@@ -738,6 +845,7 @@
       const passwordTarget = document.getElementById("password-qr");
       const status = document.getElementById("status-message");
       const printButton = document.getElementById("print-card");
+      const foldPrintButton = document.getElementById("print-folded-card");
       const downloadButton = document.getElementById("download-card");
       const downloadLogoButton = document.getElementById("download-logo-card");
       const togglePassword = document.getElementById("toggle-password");
@@ -802,6 +910,22 @@
         window.print();
       });
 
+      foldPrintButton.addEventListener("click", () => {
+        if (!validateCardInputs()) return;
+
+        const sheet = document.getElementById("fold-print-sheet");
+        sheet.querySelectorAll(".fold-print-face").forEach(face => face.remove());
+
+        const accessFace = document.querySelector(".card:not(.logo-only-card)").cloneNode(true);
+        accessFace.classList.add("fold-print-face", "fold-print-left");
+        const logoFace = document.getElementById("logo-card").cloneNode(true);
+        logoFace.classList.add("fold-print-face", "fold-print-right");
+        sheet.append(accessFace, logoFace);
+
+        document.body.classList.add("fold-print-mode");
+        window.print();
+      });
+
       downloadButton.addEventListener("click", async () => {
         if (!validateCardInputs()) return;
         await exportCardAsJpeg(document.querySelector(".card:not(.logo-only-card)"), "carte-acces.jpeg", downloadButton);
@@ -862,6 +986,10 @@
 
       window.addEventListener("beforeprint", () => {
         updateCodes();
+      });
+
+      window.addEventListener("afterprint", () => {
+        document.body.classList.remove("fold-print-mode");
       });
     })();
   </script>
