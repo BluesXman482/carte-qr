@@ -539,7 +539,6 @@
 
       .fold-print-face {
         position: absolute;
-        top: 121.51mm;
         width: 85.6mm;
         height: 53.98mm;
         overflow: hidden;
@@ -548,8 +547,12 @@
         box-shadow: none !important;
       }
 
-      .fold-print-left { left: 19.4mm; }
-      .fold-print-right { left: 105mm; }
+      .fold-print-upper { top: 94.52mm; left: 62.2mm; }
+      .fold-print-lower {
+        top: 148.5mm;
+        left: 62.2mm;
+        transform: rotate(180deg);
+      }
 
       body.fold-print-mode #fold-print-sheet .logo-only-card {
         display: block !important;
@@ -558,27 +561,27 @@
 
       .fold-guide {
         position: absolute;
-        top: 8mm;
-        bottom: 8mm;
-        left: 105mm;
-        width: 0;
-        border-left: 0.2mm dashed #8a958e;
+        top: 148.5mm;
+        right: 8mm;
+        left: 8mm;
+        height: 0;
+        border-top: 0.2mm dashed #8a958e;
       }
 
       .fold-guide::before,
       .fold-guide::after {
         position: absolute;
-        left: -3mm;
-        width: 6mm;
-        border-top: 0.2mm dashed #8a958e;
+        top: -3mm;
+        height: 6mm;
+        border-left: 0.2mm dashed #8a958e;
         content: "";
       }
 
-      .fold-guide::after { bottom: 0; }
+      .fold-guide::after { right: 0; }
 
       .fold-print-instructions {
         position: absolute;
-        left: 19.4mm;
+        left: 62.2mm;
         width: 85.6mm;
         bottom: 18mm;
         color: #536159;
@@ -721,7 +724,7 @@
             <input id="print-logo-face" type="checkbox">
             <label for="print-logo-face">Imprimer aussi le recto noir avec logo sur la même feuille pliable.</label>
           </div>
-          <p class="preview-help">Sur la feuille, pliez la moitié droite derrière la gauche pour placer le logo au dos.</p>
+          <p class="preview-help">Sur la feuille, pliez la moitié inférieure derrière la supérieure pour placer le logo au dos.</p>
           <button class="print-button" type="button" id="print-card">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -793,7 +796,7 @@
 
   <div class="fold-print-sheet" id="fold-print-sheet" aria-hidden="true">
     <div class="fold-guide"></div>
-    <div class="fold-print-instructions">Plier au centre vers l’arrière pour superposer les deux faces.</div>
+    <div class="fold-print-instructions">Plier la moitié inférieure derrière la supérieure.</div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -912,9 +915,9 @@
           sheet.querySelectorAll(".fold-print-face").forEach(face => face.remove());
 
           const accessFace = document.querySelector(".card:not(.logo-only-card)").cloneNode(true);
-          accessFace.classList.add("fold-print-face", "fold-print-left");
+          accessFace.classList.add("fold-print-face", "fold-print-upper");
           const logoFace = document.getElementById("logo-card").cloneNode(true);
-          logoFace.classList.add("fold-print-face", "fold-print-right");
+          logoFace.classList.add("fold-print-face", "fold-print-lower");
           sheet.append(accessFace, logoFace);
 
           document.body.classList.add("fold-print-mode");
