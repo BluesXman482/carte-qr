@@ -397,6 +397,18 @@
     .custom-front-framing output { color: #536159; font-weight: 500; }
     .custom-front-framing .download-button { margin-top: 0; }
 
+    .custom-front-framing select {
+      width: 100%;
+      min-height: 38px;
+      padding: 0 10px;
+      border: 1px solid #dce2de;
+      border-radius: 8px;
+      background: #fff;
+      color: #17231f;
+      font: inherit;
+      font-size: 12px;
+    }
+
     .card-header {
       display: flex;
       align-items: center;
@@ -797,6 +809,12 @@
             <label for="custom-front-file">Choisir une image pour la carte</label>
             <input id="custom-front-file" type="file" accept="image/png,image/jpeg,image/webp">
             <div class="custom-front-framing" id="custom-front-framing" hidden>
+              <label for="custom-front-axis">Sens du déplacement</label>
+              <select id="custom-front-axis">
+                <option value="both">Libre</option>
+                <option value="horizontal">De gauche à droite</option>
+                <option value="vertical">De haut en bas</option>
+              </select>
               <label for="custom-front-zoom">
                 Zoom
                 <output id="custom-front-zoom-value" for="custom-front-zoom">100 %</output>
@@ -941,6 +959,7 @@
       const customFrontFrame = document.getElementById("custom-front-image-frame");
       const customFrontImage = document.getElementById("custom-front-preview-image");
       const customFrontFraming = document.getElementById("custom-front-framing");
+      const customFrontAxis = document.getElementById("custom-front-axis");
       const customFrontZoom = document.getElementById("custom-front-zoom");
       const customFrontZoomValue = document.getElementById("custom-front-zoom-value");
       const resetImageFraming = document.getElementById("reset-image-framing");
@@ -1034,8 +1053,13 @@
         if (!imageDragStart || event.pointerId !== imageDragStart.pointerId) return;
         const bounds = customFrontFrame.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return;
-        imagePanX = imageDragStart.panX + (event.clientX - imageDragStart.x) / bounds.width * 100;
-        imagePanY = imageDragStart.panY + (event.clientY - imageDragStart.y) / bounds.height * 100;
+        const axis = customFrontAxis.value;
+        if (axis !== "vertical") {
+          imagePanX = imageDragStart.panX + (event.clientX - imageDragStart.x) / bounds.width * 100;
+        }
+        if (axis !== "horizontal") {
+          imagePanY = imageDragStart.panY + (event.clientY - imageDragStart.y) / bounds.height * 100;
+        }
         updateImageFraming();
       });
 
