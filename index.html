@@ -281,6 +281,20 @@
       box-shadow: 0 16px 38px rgb(29 49 37 / 12%), 0 3px 8px rgb(29 49 37 / 5%);
     }
 
+    .logo-only-card {
+      display: grid;
+      place-items: center;
+      padding: 0;
+      background: #000000;
+    }
+
+    .logo-only-card img {
+      display: block;
+      width: 32%;
+      max-height: 52%;
+      object-fit: contain;
+    }
+
     .card-header {
       display: flex;
       align-items: center;
@@ -448,6 +462,7 @@
       }
 
       .preview-caption, .preview-help { display: none !important; }
+      .logo-only-card { display: none !important; }
 
       .card {
         width: 85.6mm;
@@ -611,6 +626,9 @@
           <button class="download-button" type="button" id="download-card">
             Télécharger la carte en JPEG
           </button>
+          <button class="download-button" type="button" id="download-logo-card">
+            Télécharger la carte avec logo en JPEG
+          </button>
           <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
         </form>
       </div>
@@ -658,6 +676,14 @@
           </footer>
         </article>
         <p class="preview-help">Les codes se mettent à jour pendant la saisie.</p>
+        <div class="preview-caption">
+          <span>Carte noire avec logo centré</span>
+          <span class="size-chip">85,60 × 53,98 mm</span>
+        </div>
+        <article class="card logo-only-card" id="logo-card" aria-label="Carte noire avec le logo centré">
+          <img src="fnac-com-logo-png-transparent.png" alt="Logo fnac.com">
+        </article>
+        <p class="preview-help">Fond uni #000000, au format carte bancaire.</p>
       </div>
     </section>
   </main>
@@ -712,6 +738,7 @@
       const status = document.getElementById("status-message");
       const printButton = document.getElementById("print-card");
       const downloadButton = document.getElementById("download-card");
+      const downloadLogoButton = document.getElementById("download-logo-card");
       const togglePassword = document.getElementById("toggle-password");
       const qrOptions = {
         width: 256,
@@ -776,19 +803,26 @@
 
       downloadButton.addEventListener("click", async () => {
         if (!validateCardInputs()) return;
+        await exportCardAsJpeg(document.querySelector(".card:not(.logo-only-card)"), "carte-acces.jpeg", downloadButton);
+      });
 
-        downloadButton.disabled = true;
-        downloadButton.textContent = "Préparation du JPEG…";
+      downloadLogoButton.addEventListener("click", async () => {
+        await exportCardAsJpeg(document.getElementById("logo-card"), "carte-logo.jpeg", downloadLogoButton);
+      });
 
+      async function exportCardAsJpeg(card, fileName, button) {
+        const label = button.textContent;
+        button.disabled = true;
+        button.textContent = "Préparation du JPEG…";
         try {
-          const canvas = await html2canvas(document.querySelector(".card"), {
+          const canvas = await html2canvas(card, {
             backgroundColor: "#000000",
             scale: 3
           });
           const jpeg = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.96));
           if (!jpeg) throw new Error("Le navigateur n’a pas pu créer l’image.");
 
-          const file = new File([jpeg], "carte-acces.jpeg", { type: "image/jpeg" });
+          const file = new File([jpeg], fileName, { type: "image/jpeg" });
           if (typeof navigator.share === "function"
             && typeof navigator.canShare === "function"
             && navigator.canShare({ files: [file] })) {
@@ -809,10 +843,10 @@
               : "Impossible de créer le JPEG. Réessayez.";
           }
         } finally {
-          downloadButton.disabled = false;
-          downloadButton.textContent = "Télécharger la carte en JPEG";
+          button.disabled = false;
+          button.textContent = label;
         }
-      });
+      }
 
       function downloadJpeg(jpeg, fileName) {
         const url = URL.createObjectURL(jpeg);
