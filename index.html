@@ -316,14 +316,52 @@
       background: #000000;
     }
 
-    .logo-only-card img {
-      position: absolute;
-      top: 50%;
-      left: 10mm;
+    .custom-front-card {
       display: block;
-      width: 62%;
-      transform: translateY(-50%);
+      padding: 0;
+    }
+
+    .custom-front-artwork {
+      position: absolute;
+      top: 8%;
+      left: 8%;
+      display: block;
+      width: 72%;
+      height: 72%;
       object-fit: contain;
+    }
+
+    .custom-front-artwork[hidden] { display: none !important; }
+
+    .custom-front-logo {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      display: block;
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+    }
+
+    .custom-front-options[hidden] { display: none !important; }
+
+    .custom-front-options {
+      display: grid;
+      gap: 8px;
+      margin: 0 0 16px 25px;
+    }
+
+    .custom-front-options label {
+      color: #303d37;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .custom-front-options input[type="file"] {
+      width: 100%;
+      color: #536159;
+      font: inherit;
+      font-size: 12px;
     }
 
     .card-header {
@@ -519,6 +557,12 @@
       .qr-frame { width: 27mm; border-radius: 1mm; }
       .card-footer { padding-top: 1.5mm; font-size: 1.8mm; }
       .card-logo { width: 8mm; height: 8mm; }
+      .custom-front-logo {
+        right: 4mm;
+        bottom: 3mm;
+        width: 8mm;
+        height: 8mm;
+      }
 
       html.duplex-print-mode,
       html.duplex-print-mode body {
@@ -709,9 +753,20 @@
 
           <div class="print-option">
             <input id="print-logo-face" type="checkbox">
-            <label for="print-logo-face">Imprimer aussi le recto noir avec logo au verso.</label>
+            <label for="print-logo-face">Imprimer aussi le recto personnalisé au verso.</label>
           </div>
           <p class="preview-help">Choisissez A4, taille réelle et recto-verso avec retournement sur le bord long.</p>
+          <div class="print-option">
+            <input id="custom-front-toggle" type="checkbox">
+            <label for="custom-front-toggle">Personnaliser le recto avec une image.</label>
+          </div>
+          <div class="custom-front-options" id="custom-front-options" hidden>
+            <label for="custom-front-file">Choisir une image pour la carte</label>
+            <input id="custom-front-file" type="file" accept="image/png,image/jpeg,image/webp">
+            <button class="download-button" type="button" id="download-custom-front" disabled>
+              Télécharger le recto personnalisé en JPEG
+            </button>
+          </div>
           <button class="print-button" type="button" id="print-card">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -769,13 +824,14 @@
         </article>
         <p class="preview-help">Les codes se mettent à jour pendant la saisie.</p>
         <div class="preview-caption">
-          <span>Carte noire avec logo centré</span>
+          <span>Recto personnalisable</span>
           <span class="size-chip">85,60 × 53,98 mm</span>
         </div>
-        <article class="card logo-only-card" id="logo-card" aria-label="Carte noire avec le logo centré">
-          <img src="fnac-com-logo-png-transparent.png" alt="Logo fnac.com">
+        <article class="card logo-only-card custom-front-card" id="logo-card" aria-label="Aperçu du recto personnalisable">
+          <img class="custom-front-artwork" id="custom-front-preview-image" alt="" hidden>
+          <img class="custom-front-logo" src="fnac-com-logo-png-transparent.png" alt="Logo fnac.com">
         </article>
-        <p class="preview-help">Fond uni #000000, au format carte bancaire.</p>
+        <p class="preview-help">Fond noir, image intégrée et petit logo fnac.com.</p>
       </div>
     </section>
   </main>
@@ -835,8 +891,14 @@
       const status = document.getElementById("status-message");
       const printButton = document.getElementById("print-card");
       const printLogoFace = document.getElementById("print-logo-face");
+      const customFrontToggle = document.getElementById("custom-front-toggle");
+      const customFrontOptions = document.getElementById("custom-front-options");
+      const customFrontFile = document.getElementById("custom-front-file");
+      const customFrontImage = document.getElementById("custom-front-preview-image");
+      const downloadCustomFrontButton = document.getElementById("download-custom-front");
       const downloadButton = document.getElementById("download-card");
       const togglePassword = document.getElementById("toggle-password");
+      let customFrontObjectUrl = null;
       const qrOptions = {
         width: 256,
         height: 256,
@@ -876,6 +938,47 @@
       usernameInput.addEventListener("input", updateCodes);
       passwordInput.addEventListener("input", updateCodes);
 
+      customFrontToggle.addEventListener("change", () => {
+        customFrontOptions.hidden = !customFrontToggle.checked;
+        if (!customFrontToggle.checked) {
+          if (customFrontObjectUrl) URL.revokeObjectURL(customFrontObjectUrl);
+          customFrontObjectUrl = null;
+          customFrontFile.value = "";
+          customFrontImage.removeAttribute("src");
+          customFrontImage.hidden = true;
+          downloadCustomFrontButton.disabled = true;
+        }
+      });
+
+      customFrontFile.addEventListener("change", () => {
+        status.textContent = "";
+        if (customFrontObjectUrl) URL.revokeObjectURL(customFrontObjectUrl);
+        customFrontObjectUrl = null;
+        customFrontImage.removeAttribute("src");
+        customFrontImage.hidden = true;
+        downloadCustomFrontButton.disabled = true;
+        const file = customFrontFile.files && customFrontFile.files[0];
+        if (!file) return;
+
+        if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+          status.textContent = "Choisissez une image PNG, JPEG ou WebP.";
+          customFrontFile.value = "";
+          return;
+        }
+
+        customFrontObjectUrl = URL.createObjectURL(file);
+        customFrontImage.onload = () => {
+          customFrontImage.hidden = false;
+          downloadCustomFrontButton.disabled = false;
+        };
+        customFrontImage.onerror = () => {
+          customFrontImage.hidden = true;
+          downloadCustomFrontButton.disabled = true;
+          status.textContent = "Cette image n’a pas pu être ouverte. Essayez un autre fichier.";
+        };
+        customFrontImage.src = customFrontObjectUrl;
+      });
+
       togglePassword.addEventListener("click", () => {
         const showing = passwordInput.type === "text";
         passwordInput.type = showing ? "password" : "text";
@@ -895,6 +998,12 @@
 
       printButton.addEventListener("click", () => {
         if (!validateCardInputs()) return;
+        if (printLogoFace.checked && customFrontToggle.checked
+          && (!customFrontImage.complete || !customFrontImage.naturalWidth)) {
+          status.textContent = "Choisissez une image valide pour le recto avant l’impression recto-verso.";
+          customFrontFile.focus();
+          return;
+        }
         document.documentElement.classList.remove("duplex-print-mode");
         if (printLogoFace.checked) {
           const frontPage = document.getElementById("duplex-front-page");
@@ -915,6 +1024,14 @@
       downloadButton.addEventListener("click", async () => {
         if (!validateCardInputs()) return;
         await exportCardAsJpeg(document.querySelector(".card:not(.logo-only-card)"), "carte-acces.jpeg", downloadButton);
+      });
+
+      downloadCustomFrontButton.addEventListener("click", async () => {
+        if (!customFrontImage.complete || !customFrontImage.naturalWidth) {
+          status.textContent = "Choisissez d’abord une image valide pour le recto.";
+          return;
+        }
+        await exportCardAsJpeg(document.getElementById("logo-card"), "recto-personnalise.jpeg", downloadCustomFrontButton);
       });
 
       async function exportCardAsJpeg(card, fileName, button) {
