@@ -1078,8 +1078,19 @@
         if (!imageDragStart || event.pointerId !== imageDragStart.pointerId) return;
         const bounds = customFrontFrame.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return;
-        imagePanX = imageDragStart.panX + event.clientX - imageDragStart.x;
-        imagePanY = imageDragStart.panY + event.clientY - imageDragStart.y;
+        const deltaX = event.clientX - imageDragStart.x;
+        const deltaY = event.clientY - imageDragStart.y;
+        const frameAspect = bounds.width / bounds.height;
+        const imageAspect = customFrontImage.naturalWidth / customFrontImage.naturalHeight;
+        const baseWidth = bounds.width * Math.max(1, imageAspect / frameAspect);
+        const baseHeight = bounds.height * Math.max(1, frameAspect / imageAspect);
+        const requiredZoom = Math.max(
+          (bounds.width + 2 * Math.abs(deltaX)) / baseWidth,
+          (bounds.height + 2 * Math.abs(deltaY)) / baseHeight
+        );
+        imageZoom = Math.min(3, Math.max(imageZoom, requiredZoom));
+        imagePanX = imageDragStart.panX + deltaX;
+        imagePanY = imageDragStart.panY + deltaY;
         updateImageFraming();
       });
 
